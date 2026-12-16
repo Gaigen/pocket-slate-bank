@@ -1,0 +1,45 @@
+plugins {
+    id 'fabric-loom' version '1.15.5'
+}
+
+version = providers.gradleProperty('mod_version').get()
+group = 'com.gaigen.slatebank'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+sourceSets.main.java.srcDir 'src/fabric/java'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+def phoneJar = providers.gradleProperty('phoneJar').map { file(it) }.getOrElse(
+        file('../../build/retroconsole-0.4.0/curseforge-upload/pocket-slate/1.21.1/pocket-slate-0.1.0-chromium.35+1.21.1-fabric.jar'))
+if (!phoneJar.isFile()) {
+    throw new GradleException('Pass -PphoneJar=<path to the Fabric 1.21.1 Pocket Slate JAR>.')
+}
+
+def inlayJar = providers.gradleProperty('inlayJar').map { file(it) }.getOrElse(
+        file('../../build/retroconsole-0.4.0/curseforge-upload/inlay-web/1.21.1/inlay-web-0.1.0-probe.24+1.21.1-fabric.jar'))
+if (!inlayJar.isFile()) {
+    throw new GradleException('Pass -PinlayJar=<path to the Fabric 1.21.1 Inlay Web JAR>.')
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.16.14'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.12+1.21.1'
+    modCompileOnly files(phoneJar)
+    modLocalRuntime files(phoneJar)
+    modCompileOnly files(inlayJar)
+    modLocalRuntime files(inlayJar)
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+    from('LICENSE')
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('remapJar') { archiveFileName = "slate-bank-${version}+1.21.1-fabric.jar" }

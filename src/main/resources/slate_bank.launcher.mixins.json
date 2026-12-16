@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.gaigen.slatebank.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["BankPageMixin", "BankQueryMixin", "BankSurfaceMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

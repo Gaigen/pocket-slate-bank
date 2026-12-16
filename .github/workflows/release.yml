@@ -1,0 +1,69 @@
+name: Build and publish Bank
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MINECRAFT: '1.21.1'
+      POCKET_SLATE: '0.1.0-chromium.35'
+      INLAY_WEB: '0.1.0-probe.24'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Validate release tag
+        shell: bash
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          test "$GITHUB_REF_NAME" = "v$version"
+          echo "BANK_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Download official build dependencies
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dependencies="$RUNNER_TEMP/dependencies"
+          gh release download "v$POCKET_SLATE" --repo Gaigen/pocket-slate \
+            --pattern "pocket-slate-$POCKET_SLATE+$MINECRAFT-*.jar" --pattern SHA256SUMS.txt \
+            --dir "$dependencies/pocket-slate"
+          gh release download "v$INLAY_WEB" --repo Gaigen/inlay-web \
+            --pattern "inlay-web-$INLAY_WEB+$MINECRAFT-*.jar" --pattern SHA256SUMS.txt \
+            --dir "$dependencies/inlay-web"
+          (cd "$dependencies/pocket-slate" && sha256sum --check SHA256SUMS.txt)
+          (cd "$dependencies/inlay-web" && sha256sum --check SHA256SUMS.txt)
+      - name: Build Fabric and NeoForge JARs
+        shell: bash
+        run: |
+          phone="$RUNNER_TEMP/dependencies/pocket-slate/pocket-slate-$POCKET_SLATE+$MINECRAFT"
+          inlay="$RUNNER_TEMP/dependencies/inlay-web/inlay-web-$INLAY_WEB+$MINECRAFT"
+          ./gradlew --no-daemon build "-PphoneJar=$phone-fabric.jar" "-PinlayJar=$inlay-fabric.jar"
+          ./gradlew --no-daemon -p ports/neoforge build "-PphoneJar=$phone-neoforge.jar" "-PinlayJar=$inlay-neoforge.jar"
+      - name: Publish Bank
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fabric="build/libs/slate-bank-$BANK_VERSION+$MINECRAFT-fabric.jar"
+          neo="ports/neoforge/build/libs/slate-bank-$BANK_VERSION+$MINECRAFT-neoforge.jar"
+          sha256sum "$fabric" "$neo" | sed -E 's#(  ).*/#\1#' > SHA256SUMS.txt
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+            gh release upload "$GITHUB_REF_NAME" "$fabric" "$neo" SHA256SUMS.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" "$fabric" "$neo" SHA256SUMS.txt \
+              --verify-tag --title "Pocket Slate Bank $BANK_VERSION" --notes-from-tag
+          fi

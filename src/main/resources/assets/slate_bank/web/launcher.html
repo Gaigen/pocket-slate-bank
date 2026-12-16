@@ -1,0 +1,198 @@
+<style>
+#phone-home-lab .slate-bank-frame {
+  position: absolute;
+  inset: 28px 0 24px;
+  width: 100%;
+  height: calc(100% - 52px);
+  z-index: 1;
+  border: 0;
+  visibility: hidden;
+}
+#phone-home-lab .phl-screen[data-slate-bank] > .slate-bank-frame { visibility: visible; }
+#phone-home-lab .phl-screen[data-slate-bank] > .phl-page { visibility: hidden; }
+#phone-home-lab .phl-screen[data-slate-bank] > .phl-status { display: flex; color: var(--ink); }
+html #phone-home-lab .phl-app[data-open="addon:slate_bank:bank"] > .phl-icon-addon { background: transparent; }
+html #phone-home-lab .phl-app[data-open="addon:slate_bank:bank"] .phl-addon-icon { width: 100%; height: 100%; }
+</style>
+<script>
+(() => {
+  const source = /*BANK_FRAME*/null;
+  const launcher = document.querySelector('#phone-home-lab');
+  const screen = launcher?.querySelector('.phl-screen');
+  const home = screen?.querySelector('.phl-home-gesture');
+  if (!home || !source) return;
+  let frame;
+  let active;
+  let messageObserver;
+  let sharing;
+  const paymentLink = /^Slate Bank payment request \[bank:([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\]$/;
+
+  function bridge(op, fields = {}) {
+    return new Promise(resolve => {
+      const query = window.inlayQuery ?? window.retroConsoleQuery;
+      if (!query) { resolve({ error: 'Chromium bridge is unavailable.' }); return; }
+      query.call(window, {
+        request: JSON.stringify({ action: 'slate_bank.app', op, ...fields }),
+        persistent: false,
+        onSuccess: payload => {
+          try { resolve(JSON.parse(payload)); } catch { resolve({ error: 'Invalid Bank response.' }); }
+        },
+        onFailure: () => resolve({ error: 'Bank connection failed.' }),
+      });
+    });
+  }
+
+  function theme() {
+    const palette = getComputedStyle(launcher);
+    for (const [target, origin] of Object.entries({ bg: 'surface', panel: 'raised', line: 'line', ink: 'ink', muted: 'muted', accent: 'accent', 'accent-ink': 'accent-ink' })) {
+      const value = palette.getPropertyValue('--' + origin).trim();
+      if (value) frame?.contentDocument?.documentElement.style.setProperty('--' + target, value);
+    }
+  }
+
+  function mount() {
+    if (!active?.ready || !frame?.contentWindow.slateBankStart || screen.hasAttribute('data-slate-bank')) return;
+    if (active.fromMessages || active.deliveryReceipt) {
+      window.dispatchEvent(new Event(active.fromMessages ? 'slate-embedded-close' : 'slate-bank-will-show'));
+      active.inert = active.page?.inert;
+      active.homeHidden = home.hidden;
+    }
+    theme();
+    frame.contentWindow.slateBankStart(active.snapshot, active.link, active.message, active.deliveryReceipt);
+    if (active.page) active.page.inert = true;
+    home.hidden = false;
+    frame.inert = false;
+    screen.setAttribute('data-slate-bank', '');
+    frame.contentWindow.focus();
+  }
+
+  function prepare() {
+    if (frame) return;
+    frame = document.createElement('iframe');
+    frame.title = 'Bank';
+    frame.className = 'slate-bank-frame';
+    frame.inert = true;
+    frame.addEventListener('load', mount);
+    frame.srcdoc = source;
+    screen.append(frame);
+  }
+
+  function close(restoreFocus = true) {
+    if (!active) return;
+    if (screen.hasAttribute('data-slate-bank')) {
+      screen.removeAttribute('data-slate-bank');
+      frame.contentWindow.slateBankStop?.();
+      frame.inert = true;
+      if (active.page) active.page.inert = active.inert;
+      home.hidden = active.homeHidden;
+    }
+    if (restoreFocus) active.focus?.focus({ preventScroll: true });
+    active = null;
+    bridge('close');
+  }
+
+  window.slateBankQuery = (origin, op, fields) =>
+    active?.ready && frame?.contentWindow === origin ? bridge(op, fields) : Promise.resolve({ error: 'Bank was closed.' });
+  window.slateBankClose = origin => { if (frame?.contentWindow === origin) close(); };
+  window.slateBankReturnToDelivery = origin => Boolean(active?.deliveryReceipt && frame?.contentWindow === origin
+    && window.slateDeliveryResumeFromReceipt?.());
+
+  function openBank(link, fromMessages = false, message, deliveryReceipt) {
+    if (active) return;
+    prepare();
+    const page = screen.querySelector('.phl-page:not([hidden])');
+    const selection = { page, inert: page?.inert, homeHidden: home.hidden, focus: document.activeElement, link, fromMessages, message, deliveryReceipt };
+    active = selection;
+    bridge('open').then(async reply => {
+      if (active !== selection) return;
+      if (!reply.open) { close(); return; }
+      selection.snapshot = await bridge('view', { link, deliveryReceipt });
+      if (active !== selection) return;
+      selection.ready = true;
+      mount();
+    });
+  }
+
+  window.slateBankOpenDeliveryReceipt = id => {
+    if (active || typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return false;
+    openBank(undefined, false, undefined, id);
+    return true;
+  };
+
+  function addPaymentLinks(messenger) {
+    const doc = messenger.contentDocument;
+    const decorate = () => {
+      for (const bubble of doc.querySelectorAll('.bubble-text')) {
+        const text = bubble.firstChild;
+        const id = text?.nodeType === Node.TEXT_NODE && paymentLink.exec(text.textContent)?.[1];
+        if (!id) continue;
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.className = 'slate-bank-request-link';
+        button.textContent = 'Open payment request';
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          openBank(id, true);
+        });
+        text.replaceWith(button);
+      }
+    };
+    const style = doc.createElement('style');
+    style.textContent = '.slate-bank-request-link { color:inherit; font:inherit; font-weight:600; padding:2px 6px; border:1px solid currentColor; border-radius:6px; background:transparent; cursor:pointer; } .slate-bank-request-link:hover { text-decoration:underline; }';
+    doc.head.append(style);
+    decorate();
+    messageObserver = new MutationObserver(decorate);
+    messageObserver.observe(doc.body, { childList: true, subtree: true });
+  }
+
+  window.slateBankShareRequest = (origin, contact, id) => {
+    if (!active?.ready || origin !== frame?.contentWindow || typeof window.slateMessengerOpenThread !== 'function') return false;
+    sharing = { contact, id };
+    if (window.slateMessengerOpenThread(contact)) return true;
+    sharing = null;
+    return false;
+  };
+
+  window.addEventListener('slate-messenger-pane', ({ detail: messenger }) => {
+    messageObserver?.disconnect();
+    if (messenger?.name !== 'messages') return;
+    addPaymentLinks(messenger);
+    if (!sharing) return;
+    const { contact, id } = sharing;
+    sharing = null;
+    const failure = () => {
+      if (messenger.isConnected) openBank(id, true, 'Messages could not send the payment request.');
+    };
+    window.slateMessengerFrame(messenger.contentWindow, 'messages').query({
+      request: JSON.stringify({ action: 'send', target: contact, value: 'Slate Bank payment request [bank:' + id + ']' }),
+      onSuccess: payload => {
+        try { if (JSON.parse(payload).state?.result !== 'OK') failure(); }
+        catch { failure(); }
+      },
+      onFailure: failure,
+    });
+  });
+
+  window.addEventListener('slate-bank-open', event => {
+    if (event.detail !== 'slate_bank:bank' || (!window.inlayQuery && !window.retroConsoleQuery)) return;
+    event.preventDefault();
+    openBank();
+  });
+  window.addEventListener('slate-bank-back', () => frame?.contentWindow.slateBankBack?.());
+  window.addEventListener('phone-prepare-open', prepare);
+  window.addEventListener('phone-opened', prepare);
+  window.addEventListener('phone-closed', () => { sharing = null; close(false); });
+  window.addEventListener('slate-messenger-will-show', () => close(false));
+  window.addEventListener('slate-delivery-will-resume', () => close(false));
+  home.addEventListener('click', () => close(false), true);
+  window.addEventListener('phone-scroll', event => {
+    if (!screen.hasAttribute('data-slate-bank')) return;
+    const { x, y, dy } = event.detail;
+    const bounds = frame.getBoundingClientRect();
+    if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) return;
+    frame.contentDocument.elementFromPoint(x - bounds.left, y - bounds.top)?.closest('main')?.scrollBy(0, dy);
+    event.stopImmediatePropagation();
+  }, true);
+  new MutationObserver(theme).observe(launcher, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
+})();
+</script>

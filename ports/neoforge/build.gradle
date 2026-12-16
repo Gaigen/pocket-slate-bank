@@ -1,0 +1,41 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.1.9'
+}
+
+def sources = rootProject.file('../..')
+def releaseProperties = new Properties()
+new File(sources, 'gradle.properties').withReader { releaseProperties.load(it) }
+version = releaseProperties.getProperty('mod_version')
+group = 'com.gaigen.slatebank'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+subsystems.conventions.runs.shouldDefaultRunsBeCreated(false)
+
+sourceSets.main.java.srcDir new File(sources, 'src/main/java')
+sourceSets.main.resources.srcDir new File(sources, 'src/main/resources')
+
+repositories { mavenCentral() }
+
+def dependencyJar = { property, projectName, revision ->
+    def fallback = new File(sources, "../../build/retroconsole-0.4.0/curseforge-upload/${projectName}/1.21.1/${projectName}-${revision}+1.21.1-neoforge.jar")
+    def jar = providers.gradleProperty(property).map { file(it) }.getOrElse(fallback)
+    if (!jar.isFile()) throw new GradleException("Pass -P${property}=<path to ${projectName} for NeoForge 1.21.1>.")
+    jar
+}
+
+dependencies {
+    implementation 'net.neoforged:neoforge:21.1.215'
+    compileOnly files(dependencyJar('phoneJar', 'pocket-slate', '0.1.0-chromium.35'),
+            dependencyJar('inlayJar', 'inlay-web', '0.1.0-probe.24'))
+}
+
+processResources {
+    exclude 'fabric.mod.json'
+    inputs.property 'version', version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+    from new File(sources, 'LICENSE')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+jar { archiveFileName = "slate-bank-${version}+1.21.1-neoforge.jar" }

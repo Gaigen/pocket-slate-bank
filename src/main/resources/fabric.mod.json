@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "slate_bank",
+  "version": "${version}",
+  "name": "Pocket Slate Bank",
+  "description": "Player banking and server rewards for Pocket Slate.",
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/slate_bank/textures/gui/bank.png",
+  "entrypoints": {
+    "main": ["com.gaigen.slatebank.BankPlatform"],
+    "client": ["com.gaigen.slatebank.client.BankClientPlatform"],
+    "pocket_slate:phone_apps": ["com.gaigen.slatebank.client.BankApp"]
+  },
+  "mixins": ["slate_bank.launcher.mixins.json", "slate_bank.gameplay.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "fabric-api": ">=0.116.12",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "retroconsole_media": ">=0.1.0-chromium.35"
+  },
+  "suggests": { "retroconsole_web": ">=0.1.0-probe.24" }
+}
