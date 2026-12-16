@@ -3,6 +3,11 @@ name: Build and publish Bank
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Bank release tag
+        required: true
 
 permissions:
   contents: write
@@ -12,12 +17,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      BANK_TAG: ${{ inputs.tag || github.ref_name }}
       MINECRAFT: '1.21.1'
       POCKET_SLATE: '0.1.0-chromium.35'
       INLAY_WEB: '0.1.0-probe.24'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/${{ env.BANK_TAG }}
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -28,7 +35,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$BANK_TAG" = "v$version"
           echo "BANK_VERSION=$version" >> "$GITHUB_ENV"
       - name: Download official build dependencies
         shell: bash
@@ -59,11 +66,11 @@ jobs:
           fabric="build/libs/slate-bank-$BANK_VERSION+$MINECRAFT-fabric.jar"
           neo="ports/neoforge/build/libs/slate-bank-$BANK_VERSION+$MINECRAFT-neoforge.jar"
           sha256sum "$fabric" "$neo" | sed -E 's#(  ).*/#\1#' > SHA256SUMS.txt
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-            gh release upload "$GITHUB_REF_NAME" "$fabric" "$neo" SHA256SUMS.txt --clobber
-            gh release edit "$GITHUB_REF_NAME" --draft=false
+          if gh release view "$BANK_TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$BANK_TAG" --json isDraft --jq .isDraft)" = true
+            gh release upload "$BANK_TAG" "$fabric" "$neo" SHA256SUMS.txt --clobber
+            gh release edit "$BANK_TAG" --draft=false
           else
-            gh release create "$GITHUB_REF_NAME" "$fabric" "$neo" SHA256SUMS.txt \
+            gh release create "$BANK_TAG" "$fabric" "$neo" SHA256SUMS.txt \
               --verify-tag --title "Pocket Slate Bank $BANK_VERSION" --notes-from-tag
           fi
