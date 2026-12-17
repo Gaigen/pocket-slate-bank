@@ -1,16 +1,48 @@
 # Pocket Slate Bank
 
-Bank adds world-local coins to Pocket Slate on Minecraft 1.21.1. Install the matching Fabric or NeoForge build on the server and on each client. Both sides need Java 21 and Pocket Slate 0.1.0-chromium.35 or later. Clients also need Inlay Web 0.1.0-probe.24 or later with Chromium configured.
+Open an account, pay other players, and set up ways to earn coins in your Minecraft world. Bank adds a phone app for cards, transfers, payment requests and server rewards.
+
+[Download Bank 0.1.0](https://github.com/Gaigen/pocket-slate-bank/releases/tag/v0.1.0) · [Install](#install) · [Set up Inlay Web](#set-up-inlay-web) · [Server rewards](#server-rewards) · [Add-on map](https://github.com/Gaigen/pocket-slate/blob/main/docs/add-ons/README.md#add-on-map)
+
+## Bank before and after Inlay Web
+
+The Bank icon appears in both modes. In the native phone it opens the setup message. With Inlay Web and Chromium ready, it opens the Bank app.
+
+| Native phone | With Inlay Web and Chromium |
+| :---: | :---: |
+| [![Bank in the native phone showing the Inlay Web requirement](docs/bank-native.png)](docs/bank-native.png) | [![Bank account showing a masked card, available balance and account actions](docs/bank.png)](docs/bank.png) |
+
+## Install
+
+Install Bank and [Pocket Slate 0.1.0-chromium.35+](https://github.com/Gaigen/pocket-slate/releases/tag/v0.1.0-chromium.35) on the client and server. Use **Minecraft 1.21.1** and **Java 21**, and match the loader on both sides.
+
+| Loader | Minimum versions |
+| --- | --- |
+| Fabric | Fabric Loader 0.16.14 and Fabric API 0.116.12 for Minecraft 1.21.1 |
+| NeoForge | NeoForge 21.1.215 |
+
+The dedicated server runs the ledger with Bank and Pocket Slate. The release download requires access to the private Bank repository.
+
+### Set up Inlay Web
+
+1. Put the matching [Inlay Web 0.1.0-probe.24+ JAR for 1.21.1](https://github.com/Gaigen/inlay-web/releases/tag/v0.1.0-probe.24) in each player's client `mods` folder. This library supplies the web interface used by the Bank app.
+2. On Windows x64, open the Pocket Slate phone and select **Download Chromium** if prompted. Wait for setup to finish, then reopen the phone and select **Bank**. Inlay Web reuses the saved Chromium runtime for the other phone apps. [Manual setup and other platforms](https://github.com/Gaigen/inlay-web#native-runtime-distribution)
 
 ## Player accounts
 
 Open **Bank → Get a card**. Each Minecraft UUID has one account per server world, starting at zero coins. Open **My card** to reveal and copy the twelve-digit number. For a transfer, paste the recipient's card number, review the name and amount, then confirm. The recipient can be offline.
 
-Use **Requests → New request** to ask another player with a Bank account for a specific amount. The recipient can review and pay or decline it. The sender can cancel an open request. Requests expire after 48 hours. A paid request appears in both players' activity with the same receipt reference.
+## Request a payment
 
-With **Pocket Slate Messenger 0.1.1+** installed on both sides, open your outgoing request and choose **Send in Messages**. The recipient can open the request from the conversation, including after reconnecting, and review it in Bank. Only the two participants can open that request. The message shares a request link and keeps both card numbers private.
+1. Open **Bank → Requests → New request**. Enter the recipient's Minecraft username and the amount. Both players need an account.
+2. Select **Create request**. The recipient can open it in **Bank → Requests** and pay or decline.
+3. If both players have a Messenger number and run [Messenger 0.1.1+](https://github.com/Gaigen/pocket-slate-messenger/releases/tag/v0.1.1) with the server, select **Send in Messages** on the outgoing request. The recipient can open the same request from the conversation, including after reconnecting.
 
-With a compatible **Pocket Slate Delivery** build installed, players can use Bank coins for sales, buying listings and courier rewards. Buying listings and courier jobs reserve their coin payment at publication. The recipient is credited when the item or parcel is turned in. Cancelling an eligible listing refunds the author. Reservations, payments and refunds are shown in Bank's Activity. Purchased items and delivered cargo are collected in Delivery's **Pickups**.
+Only the two participants can open the request. Sharing it in chat keeps both card numbers private. The sender can cancel an open request. Requests expire after 48 hours. Once paid, both players can find the receipt in **Activity** under the same reference.
+
+## Pay for listings and deliveries
+
+Install the [Delivery build with Bank integration](https://github.com/Gaigen/pocket-slate-delivery/actions/runs/49930338119#artifacts). Players can price a sale per item, reserve coins to buy a batch, or pay a courier after drop-off. Cancelling a listing returns its unused reserve. Purchased items and delivered cargo are collected in Delivery's **Pickups**.
 
 Open a new transaction in **Delivery → History → Activity** to view the corresponding receipt in Bank. For a partially filled listing, the receipt shows the payment for that batch. The listing author can also open the receipt for any unused coins refunded on cancellation.
 
