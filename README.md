@@ -21,7 +21,7 @@ Install Bank and [Pocket Slate 0.1.0-chromium.35+](https://github.com/Gaigen/poc
 | Fabric | Fabric Loader 0.16.14 and Fabric API 0.116.12 for Minecraft 1.21.1 |
 | NeoForge | NeoForge 21.1.215 |
 
-The dedicated server runs the ledger with Bank and Pocket Slate. The release download requires access to the private Bank repository.
+The dedicated server runs the ledger with Bank and Pocket Slate.
 
 ### Set up Inlay Web
 
