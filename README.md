@@ -42,7 +42,7 @@ Only the two participants can open the request. Sharing it in chat keeps both ca
 
 ## Pay for listings and deliveries
 
-Install the [Delivery build with Bank integration](https://github.com/Gaigen/pocket-slate-delivery/actions/runs/49930338119#artifacts). Players can price a sale per item, reserve coins to buy a batch, or pay a courier after drop-off. Cancelling a listing returns its unused reserve. Purchased items and delivered cargo are collected in Delivery's **Pickups**.
+Install [Pocket Slate Delivery 0.1.1](https://github.com/Gaigen/pocket-slate-delivery/releases/tag/v0.1.1). Players can price a sale per item, reserve coins to buy a batch, or pay a courier after drop-off. Cancelling a listing returns its unused reserve. Purchased items and delivered cargo are collected in Delivery's **Pickups**.
 
 Open a new transaction in **Delivery → History → Activity** to view the corresponding receipt in Bank. For a partially filled listing, the receipt shows the payment for that batch. The listing author can also open the receipt for any unused coins refunded on cancellation.
 
